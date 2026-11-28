@@ -41,8 +41,23 @@ To confirm with IMS before the first GPU install (still waiting on server specs)
 (student CPU server, 40 CPUs; alternatives `nandu`, `kiwi` — "nandu" is the "nando" Elliott heard). First
 login forces a password change. Check the home quota with `quota`; the intro's example home quota is
 ~4 GB, well under the ~6.3 GB gpu `.venv`, so put the env + weights in scratch/project space, not `$HOME`.
-The intro covers only these CPU student servers — GPU machines, any scheduler, and HF access on compute
-nodes are not in it and still need confirming (asked Shawn).
+The intro covers only the CPU student servers; the GPU side is in the separate doc below.
+
+**GPU access (from the "Python env for GPUs on IMS" doc, read 2026-11-28) — answers most of the checklist:**
+- GPU servers for students: `kiwi` (4× GTX Titan Xp, ~12 GB each) and `strauss` (9× RTX 2080Ti, ~11 GB
+  each). So `kiwi` is a GPU box, not CPU-only as the intro implied. VRAM is plenty for bge-m3 and Whisper.
+- **No scheduler.** SSH in, pick a free GPU with `nvidia-smi` (lowest memory-use id), run with
+  `CUDA_VISIBLE_DEVICES=<id> python ...`. Shared/cooperative — etiquette, not a queue.
+- Storage fix for the small `$HOME` quota: install envs + weights + data under
+  `/mount/studenten-temp1/users/<user>` (scratch) — but it **wipes at the start of each month**, so keep
+  a `requirements.txt`, let the loader/caches regenerate, and copy result files to `$HOME`/git first.
+- Env: plain `venv` or miniconda + pip. pip installs freely → nodes have open internet, so **Hugging Face
+  is very likely reachable** (implied, not stated — confirm on first login).
+- **Torch/CUDA mismatch — OPEN, blocks the P2 install:** the `gpu` extra pins torch 2.14.1+cu130 (CUDA 13,
+  driver ≥ 580); these are old cards (the doc's example shows driver 510 / CUDA 11.6) and CUDA 13 may not
+  support the Titan Xp generation at all. First step on the server: `nvidia-smi` for the real driver/CUDA
+  + card, then pin an older torch (cu12x) build to match and re-lock the gpu extra. The Whisper WER run is
+  unaffected (faster-whisper/CTranslate2 or CPU).
 
 ## Log
 ### 2026-11-28 — Whisper WER harness + repo cleanup (Phase 1 step 2, code only)
