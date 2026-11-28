@@ -7,14 +7,17 @@
   `docs/design.md` have been **removed** (recoverable from git history), and `pyproject.toml`/`uv.lock`
   pruned (dropped langgraph + pyserini, sentence-transformers now only transitive via flagembedding;
   added faster-whisper for CPU ASR).
-- Status: SD-QA loader + eval set (845 Q) done; ASR WER/CER metrics + **Google-side WER done**
-  (`src/crag/asr/`). faster-whisper wrapper written + unit-tested but not yet run — its model weights
-  come from HF, blocked in this container, so Whisper transcription runs on IMS (or a Linux host with HF).
-- Next step: run faster-whisper large-v3 (lang=sw) on the `wav_swa/` recordings on IMS to get the Whisper
-  WER/CER and the Whisper pipeline condition; then Phase 2 (Swahili Wikipedia pool, bge-m3) on IMS GPU.
+- Status: SD-QA loader + eval set (845 Q) done; ASR WER/CER metrics + **Google-side WER done**. The
+  **Whisper WER harness is now complete** — `src/crag/asr/whisper_wer.py` + tests: fetch wavs (local
+  checkout or pinned CDN) → faster-whisper → score with `wer_by_condition` → `asr_whisper_wer.json`.
+  Only the **run** is pending: large-v3 weights come from HF (blocked in this container) and the package
+  is Linux-only, so it runs on IMS or any Linux host with HF access.
+- Next step: run `crag.asr.whisper_wer` (large-v3, lang=sw) over the 845×2 recordings on a Linux host
+  with HF access to get the Whisper WER/CER; then Phase 2 (Swahili Wikipedia pool, bge-m3) on IMS GPU.
+  The Whisper run needs CPU + HF + disk, not necessarily a GPU — a student CPU server may suffice.
 
 ## Milestones (reset 2026-11-22)
-- [~] P1 (now → mid-Dec) — loader **[done]**, Google WER **[done]**, faster-whisper WER **[pending IMS]**; WER/CER by variety × system. **CPU only.**
+- [~] P1 (now → mid-Dec) — loader **[done]**, Google WER **[done]**, Whisper WER **harness [done]**, **run [pending — Linux host with HF]**; WER/CER by variety × system. **CPU is enough.**
 - [ ] P2 (mid-Dec) — Swahili Wikipedia passage pool; bge-m3 dense encode; retrieval recall@k for the 5 conditions. **Needs IMS GPU.**
 - [ ] P3 (Jan) — Gemini generation; LLM judge; per-question failure attribution.
 - [ ] P4 (Feb–Apr) — ~200 hand labels; judge agreement (Cohen's kappa); final analysis; report + talk.
@@ -34,7 +37,29 @@ To confirm with IMS before the first GPU install (still waiting on server specs)
 - [ ] Install with `UV_HTTP_TIMEOUT=300 uv sync --extra gpu`: uv's default 30 s timeout failed on a large
       wheel download over a slow link
 
+**Login (from the IMS student Linux intro, read 2026-11-28):** `ssh gyllet@phoenix.ims.uni-stuttgart.de`
+(student CPU server, 40 CPUs; alternatives `nandu`, `kiwi` — "nandu" is the "nando" Elliott heard). First
+login forces a password change. Check the home quota with `quota`; the intro's example home quota is
+~4 GB, well under the ~6.3 GB gpu `.venv`, so put the env + weights in scratch/project space, not `$HOME`.
+The intro covers only these CPU student servers — GPU machines, any scheduler, and HF access on compute
+nodes are not in it and still need confirming (asked Shawn).
+
 ## Log
+### 2026-11-28 — Whisper WER harness + repo cleanup (Phase 1 step 2, code only)
+- Done: `src/crag/asr/whisper_wer.py` + `tests/test_whisper_wer.py` — the Whisper-side orchestration.
+  Per variety it builds `{example_id: wav}` from a local SD-QA checkout (`--sdqa-dir`) or the pinned raw
+  CDN (reusing `sdqa.fetch`, cached), transcribes once via `transcribe_all` (cached, resumable), scores
+  with `evaluate.wer_by_condition`, and writes `data/processed/asr_whisper_wer.json`
+  (`{asr, model, model_revision, device, compute_type, conditions}`). Flags: `--gpu` (cuda/float16;
+  default cpu/int8), `--model`, `--model-revision`, `--limit N` (smoke).
+- Done: `transcribe.load_model` gained a `revision` arg, passed to faster-whisper's `WhisperModel` (which
+  supports it), so the HF model commit can be pinned. Rejected: recording the revision without enforcing.
+- Cleanup: removed dead cross-lingual leftovers — `io.read_snapshot` (no callers) and
+  `src/crag/data/schema.py` (`Question`, used only by io). `write_snapshot` now types its arg as a small
+  `SnapshotRecord` Protocol (`to_dict()` + `lang`); `SDQAItem` already satisfies it, loader unchanged.
+  Rejected: importing `SDQAItem` into `io` (would invert the data → io layering).
+- Verified: `ruff check` clean; `pytest` 26 passed (was 20; +6). The Whisper run itself is not exercised
+  (needs HF weights) — only the orchestration, via an injected transcriber. No new metric numbers.
 ### 2026-11-24 — ASR metrics + Google WER (Phase 1, step 2 part 1); repo tidy
 - Done: `src/crag/asr/` — `metrics.py` (WER/CER: own Levenshtein + normalisation, dep-free; rejected
   jiwer to keep Swahili normalisation explicit), `transcribe.py` (faster-whisper wrapper, lazy import,
