@@ -12,6 +12,7 @@ dependencies = [
     # faster-whisper (CPU ASR) is Linux-only: its onnxruntime dep ships no Intel-macOS
     # (x86_64) wheel, so ASR runs on the cloud container / IMS, never the Intel Mac.
     "faster-whisper>=1.2.0 ; sys_platform == 'linux'",
+    "av<14",
 ]
 
 [project.optional-dependencies]

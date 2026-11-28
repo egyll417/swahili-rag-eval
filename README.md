@@ -1,9 +1,9 @@
-# crosslingual-agentic-rag
+# swahili-rag-eval
 
-[![CI](https://github.com/egyll417/crosslingual-agentic-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/egyll417/crosslingual-agentic-rag/actions/workflows/ci.yml)
+[![CI](https://github.com/egyll417/swahili-rag-eval/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/egyll417/swahili-rag-eval/actions/workflows/ci.yml)
 
 > **Scope reset (22 Nov 2026):** now a single **monolingual Swahili** module. See
-> [ORP_SCOPE.md](ORP_SCOPE.md) for the full scope. The repo keeps its original (cross-lingual) name
+> [ORP_SCOPE.md](ORP_SCOPE.md) for the full scope. The repo was renamed from `crosslingual-agentic-rag`; the `crag` package keeps its name
 > for git-history continuity.
 
 Swahili questions — as text, or as speech through ASR — answered over a **Swahili Wikipedia** passage

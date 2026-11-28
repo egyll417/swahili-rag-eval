@@ -1,8 +1,8 @@
-# crosslingual-agentic-rag — working instructions for Claude Code
+# swahili-rag-eval — working instructions for Claude Code
 
 > **Scope reset (22 Nov 2026).** This is now a single monolingual Swahili module.
 > **ORP_SCOPE.md** at the repo root is the source of truth and supersedes any cross-lingual framing
-> left in older commits. The repo keeps its original name for git-history continuity.
+> left in older commits. Renamed to `swahili-rag-eval`; the `crag` package keeps its name for git-history continuity.
 
 ## Project
 Monolingual Swahili retrieval-augmented QA, evaluated end to end. Swahili questions — as text, or as
