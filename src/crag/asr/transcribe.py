@@ -17,11 +17,19 @@ LANGUAGE = "sw"
 MODEL_SIZE = "large-v3"
 
 
-def load_model(size: str = MODEL_SIZE, device: str = "cpu", compute_type: str = "int8"):
-    """Load a faster-whisper model (int8 CPU by default). Needs HF access to fetch weights."""
+def load_model(
+    size: str = MODEL_SIZE,
+    device: str = "cpu",
+    compute_type: str = "int8",
+    revision: str | None = None,
+):
+    """Load a faster-whisper model (int8 CPU by default). Needs HF access to fetch weights.
+
+    `revision` pins the Hugging Face model commit for reproducibility; None takes the latest.
+    """
     from faster_whisper import WhisperModel  # lazy: Linux-only, weights from HF Hub
 
-    return WhisperModel(size, device=device, compute_type=compute_type)
+    return WhisperModel(size, device=device, compute_type=compute_type, revision=revision)
 
 
 def transcribe_file(model, wav_path: str | Path, language: str = LANGUAGE) -> str:
