@@ -222,3 +222,7 @@ __marimo__/
 /data/
 /cache/
 /indexes/
+
+# AI-session working docs: keep local, out of the public repo
+CLAUDE.md
+HANDOFF.md

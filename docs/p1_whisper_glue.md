@@ -1,4 +1,4 @@
-# P1 finish — Whisper WER glue (spec for Claude Code)
+# P1 finish: Whisper WER glue
 
 Context: ORP_SCOPE.md Phase 1, step 2. Google WER is done; this is the Whisper half.
 **Runs on IMS** (or any Linux host with HF access + ideally a GPU). Not the Intel Mac, not the
@@ -35,7 +35,7 @@ in the **same schema** as `asr_google_wer.json`, so the two sit side by side. Fi
 Model size from `configs/config.yaml` (`asr_model: large-v3`); device/compute_type as args
 (default cpu/int8; `--gpu` -> cuda/float16).
 
-## Caching / rules (CLAUDE.md)
+## Caching / rules
 - Wavs cached under data/raw (never re-fetched); transcripts cached per variety (resumable).
   `data/` stays gitignored — never commit audio or result files.
 - `fetch` already wraps retry/backoff/timeout — keep it. Record the exact model id + HF revision in

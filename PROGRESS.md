@@ -99,7 +99,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   don't crown a WER winner.
 - **env fixes:** PyAV 19 dropped the `metadata_errors` arg faster-whisper 1.2.1 uses → pinned `av<14`
   (13.1.0). Whisper GPU needed `nvidia-cublas-cu12` + `nvidia-cudnn-cu12` on `LD_LIBRARY_PATH`.
-- **rename:** repo → `swahili-rag-eval` (package stays `crag`); README/CLAUDE/pyproject/About updated;
+- **rename:** repo → `swahili-rag-eval` (package stays `crag`); README, pyproject and the About updated;
   `main` force-updated to the monolingual branch.
 - **P2 code — done + tested (36 tests green):** `src/crag/retrieve/` — `pool.py` (TyDi passage candidates
   as retrieval units, exact gold id `title#index`; pool v1 = 8,146 passages from 489 gold articles,
@@ -168,7 +168,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   records **TyDi-QA** questions, not AfriQA's — the question sets are disjoint, so AfriQA questions had no
   recordings and the speech path was not runnable. Rebuilding entirely on SD-QA aligns text and speech on
   the same questions; TyDi Swahili answers are grounded in Swahili Wikipedia, so the KB is Swahili.
-- Done: wrote ORP_SCOPE.md (source of truth); rewrote CLAUDE.md, README.md and `configs/config.yaml`,
+- Done: wrote ORP_SCOPE.md (source of truth); rewrote README.md and `configs/config.yaml`,
   and reset the Current state / Milestones above, to the single-module scope.
 - Out of scope now (recoverable from git history): MKQA, AfriQA, English Wikipedia, cross-lingual/
   translation routing, LangGraph agent, reranker, BM25/Pyserini, Qdrant server, FastAPI + docker.
@@ -181,7 +181,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   in this cloud container on 2026-10-04 — confirm SD-QA download access before building the loader.
 
 ### 2026-10-03
-- Done: added CLAUDE.md and PROGRESS.md; set scope (en/de/fr/sw queries, English knowledge base); vector store set to Qdrant
+- Done: added PROGRESS.md; set scope (en/de/fr/sw queries, English knowledge base); vector store set to Qdrant
 - Done: configs/config.yaml aligned with the stack (vector_store: qdrant, languages: en/de/fr/sw)
 - Done: migrated requirements.txt to uv (pyproject.toml, uv.lock, Python 3.12 pinned in .python-version)
   - core (local, Intel Mac): datasets, google-genai, langgraph, python-dotenv, qdrant-client
@@ -210,7 +210,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
 - In progress: AfriQA loader (`src/crag/data/afriqa.py`), Swahili test split, two records per question
   (sw original and en human translation) with position-based ids
   - 300 of 302 rows convert; rows 75 and 290 have answer strings that `ast.literal_eval` rejects
-    (unescaped apostrophes), and `recover_answers` is still a `TODO(human)` stub, so the build stops there
+    (unescaped apostrophes), and `recover_answers` is still a `TODO` stub, so the build stops there
 - Results: no evaluation results yet. Test suite: 28 passed; `ruff check` clean.
 - Blockers: unchanged (IMS server specs; Python 3.12+ on the servers; `gpu` extra never installed)
 - Next, in this order:
@@ -220,19 +220,19 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
      eligible. `select_parallel_sample` stays only to regenerate the file behind an explicit command. The
      manifest records the file's checksum alongside the seed. Tests: the tracked file has 500 unique ids;
      building from a fixture id list selects the right rows; a missing id raises.
-  2. Elliott writes `recover_answers` (the `TODO(human)` in `src/crag/data/afriqa.py`): recover only a
+  2. Write `recover_answers` in `src/crag/data/afriqa.py`: recover only a
      single-answer `['...']` wrapper, and raise `ValueError` if the inside looks like several answers.
-     Claude then adds tests for it.
+     Add tests for it.
   3. Add a drop-row hook to the AfriQA loader with this exclusion rule, consistent with MKQA's long_answer
      exclusion: drop the whole question (both sw and en records) if its English gold answer is longer than
      10 words (11 or more, counted by splitting on whitespace). Report how many questions that removes and
      list the excluded ids with reasons in the manifest.
-     Then show Elliott the excluded questions (id, question, English gold answer, word count) to check.
+     Then check the excluded questions (id, question, English gold answer, word count).
      A probe on 2026-10-03 expects 8: rows 20, 47, 123, 190, 199, 258, 285 and 290 of the test split.
   4. Then: build both snapshots, and start on the passage pool.
 
 ### 2026-10-04
-- Done: first install of the `gpu` extra, in a CPU-only Claude Code cloud container (no GPU). It installs
+- Done: first install of the `gpu` extra, in a CPU-only cloud container (no GPU). It installs
   from the existing lock (`uv.lock` unchanged) and all four packages import: torch 2.14.1+cu130,
   sentence-transformers 6.1.0, FlagEmbedding 1.4.2 (`BGEM3FlagModel`, `FlagReranker`), pyserini 2.4.0
   (`LuceneSearcher`, `LuceneIndexer`; the JVM starts)
@@ -249,7 +249,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   bge-m3 with `ignore_patterns=["onnx/*"]` and pass the local path.
 - Done: merged PR #1 (the IMS server checklist and the entries above)
 - Done: items 1 to 3 of the 2026-10-03 "Next" list, and the snapshot half of item 4
-  - `recover_answers` (written by Elliott) recovers only a single-answer `['...']` wrapper and raises
+  - `recover_answers` recovers only a single-answer `['...']` wrapper and raises
     otherwise; it recovers all three unparseable strings in the test split (row 75 sw and en, row 290 en)
   - the MKQA loader builds from `configs/mkqa_sample_ids.txt`; sampling only runs behind
     `python -m crag.data.mkqa --resample`, which reproduces the tracked file byte for byte with seed 0
@@ -269,8 +269,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   3. The real bge-m3 sparse check (two sentences, `return_sparse=True`) once Hugging Face is reachable from
      a machine with the `gpu` extra, in the cloud container or on the first IMS node
 
-## Open questions for chat review
-- (add anything you want to discuss in the Claude chat here)
+## Open questions
 - SD-QA access + format: exact source (HF repo / GitHub release), the field names linking a clip to its
   TyDi question + gold answer/passage, and whether the cloud container can download it (huggingface.co was
   blocked here on 2026-10-04). Confirm the real eval-set count (questions with a gold passage AND
