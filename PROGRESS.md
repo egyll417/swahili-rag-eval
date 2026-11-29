@@ -17,7 +17,7 @@
 
 ## Milestones (reset 2026-11-22)
 - [x] P1 — loader, Google WER, Whisper WER all **done** on 845 questions (Whisper run on strauss GPU). WER/CER by variety × system. Results in the log.
-- [~] P2 — pool + bge-m3 retrieval **done**; **text-query recall@k measured** on strauss (R@1 0.567, R@5 0.825, R@100 0.964 over the 8,146-passage pool). 5-condition runner (text + ASR speech) built; **speech-condition run + nested pool sizes pending.**
+- [~] P2 — pool + bge-m3 retrieval **done**; **all 5 conditions measured** on strauss (text R@5 0.825; speech 0.53-0.64 R@5, Whisper > Google despite higher WER). **Nested pool sizes / full-Wikipedia pool pending**, then P3.
 - [ ] P3 (Jan) — Gemini generation; LLM judge; per-question failure attribution.
 - [ ] P4 (Feb–Apr) — ~200 hand labels; judge agreement (Cohen's kappa); final analysis; report + talk.
 
@@ -59,20 +59,26 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   env + weights + data live in scratch `/mount/studenten-temp1/users/gyllet` (wipes monthly).
 
 ## Log
-### 2026-11-29 — P2 first numbers (text retrieval) + 5-condition runner
-- **bge-m3 dense retrieval ran on strauss** (GPU). Text-query recall@k over 845 questions, 8,146-passage
-  pool (`retrieval_recall.json`):
+### 2026-11-29 — P2: full 5-condition retrieval (the P1->P2 payoff)
+- **bge-m3 dense retrieval over all 5 conditions on strauss** (GPU), 845 questions, 8,146-passage pool
+  (`retrieval_recall.json`). recall@k:
 
-  | recall@k | 1 | 5 | 10 | 20 | 100 |
+  | condition | R@1 | R@5 | R@10 | R@20 | R@100 |
   |---|---|---|---|---|---|
   | text | 0.567 | 0.825 | 0.873 | 0.905 | 0.964 |
+  | whisper-kenya | 0.432 | 0.641 | 0.705 | 0.768 | 0.882 |
+  | whisper-tanzania | 0.373 | 0.598 | 0.666 | 0.721 | 0.830 |
+  | google-kenya | 0.383 | 0.574 | 0.641 | 0.695 | 0.824 |
+  | google-tanzania | 0.337 | 0.530 | 0.599 | 0.650 | 0.766 |
 
-  Read: retrieval is strong and not the bottleneck — gold passage in top-5 for ~83% of questions.
-  Caveat: this is the small pool (gold articles only), so an upper bound; a full-Wikipedia pool will be
-  harder (that is the nested-pool-sizes study).
-- **`run.py` extended to all 5 conditions** (text + {kenya,tanzania} x {whisper,google}): same pool, ASR
-  transcripts as queries, to measure the ASR -> retrieval drop. Tested (37 green); speech-condition run
-  pending on strauss. Next: run it, then nested pool sizes, then P3.
+  Findings: (1) **ASR costs retrieval a lot** - R@5 falls from 0.825 (text) to 0.53-0.64 (speech);
+  retrieval becomes a real bottleneck once ASR is in the loop. (2) The **dialect gap carries through** -
+  Kenya > Tanzania in every speech pairing, matching the WER gap. (3) **Whisper beats Google for
+  retrieval (+~7 pts R@5, both dialects) despite Google's lower WER** - Whisper's errors are word-boundary
+  splits (low CER, which dense retrieval tolerates) while Google's are more character-level (higher CER).
+  So **WER mispredicts downstream usefulness**; the lower-WER system makes the worse queries. Caveat:
+  small pool (gold articles only) so absolute numbers are upper bounds, but the comparisons hold.
+- Next: nested pool sizes (bigger/harder pool), then P3 (Gemini generation + LLM judge).
 
 ### 2026-11-28 (late) — P1 complete (Whisper run on strauss) + P2 retrieval code + rename
 - **P1 done.** faster-whisper large-v3 over all 845×2 recordings on strauss (GPU 2080 Ti). Results vs
