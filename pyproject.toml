@@ -1,7 +1,7 @@
 [project]
-name = "crosslingual-agentic-rag"
+name = "swahili-rag-eval"
 version = "0.0.1"
-description = "Cross-lingual retrieval-augmented QA (en/de/fr/sw queries, English knowledge base) with an evaluation harness"
+description = "Monolingual Swahili retrieval-augmented QA evaluation: text and speech (ASR) over a Swahili Wikipedia passage pool"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

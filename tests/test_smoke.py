@@ -2,7 +2,7 @@ import importlib
 
 import pytest
 
-SUBPACKAGES = ["asr", "data"]
+SUBPACKAGES = ["asr", "data", "retrieve"]
 
 
 @pytest.mark.parametrize("name", SUBPACKAGES)

@@ -7,18 +7,17 @@
   `docs/design.md` have been **removed** (recoverable from git history), and `pyproject.toml`/`uv.lock`
   pruned (dropped langgraph + pyserini, sentence-transformers now only transitive via flagembedding;
   added faster-whisper for CPU ASR).
-- Status: SD-QA loader + eval set (845 Q) done; ASR WER/CER metrics + **Google-side WER done**. The
-  **Whisper WER harness is now complete** — `src/crag/asr/whisper_wer.py` + tests: fetch wavs (local
-  checkout or pinned CDN) → faster-whisper → score with `wer_by_condition` → `asr_whisper_wer.json`.
-  Only the **run** is pending: large-v3 weights come from HF (blocked in this container) and the package
-  is Linux-only, so it runs on IMS or any Linux host with HF access.
-- Next step: run `crag.asr.whisper_wer` (large-v3, lang=sw) over the 845×2 recordings on a Linux host
-  with HF access to get the Whisper WER/CER; then Phase 2 (Swahili Wikipedia pool, bge-m3) on IMS GPU.
-  The Whisper run needs CPU + HF + disk, not necessarily a GPU — a student CPU server may suffice.
+- Status: **P1 (ASR evaluation) is complete.** SD-QA loader + 845-question eval set, WER/CER metrics,
+  and the full Whisper vs Google comparison on all 845, run on strauss (GPU). Results in the log below.
+  **P2 code is done and tested** (`src/crag/retrieve/`: passage pool, bge-m3 encoder, recall@k scorer,
+  runner); only the bge-m3 **encoding run** is pending (needs the GPU host). Repo renamed to
+  `swahili-rag-eval` (package stays `crag`); `av` pinned `<14` to fix faster-whisper decode under PyAV 19.
+- Next step: run `crag.retrieve.run` on strauss (install the `gpu` extra, encode pool + queries with
+  bge-m3, get recall@k). Then P3 (Gemini generation + LLM judge).
 
 ## Milestones (reset 2026-11-22)
-- [~] P1 (now → mid-Dec) — loader **[done]**, Google WER **[done]**, Whisper WER **harness [done]**, **run [pending — Linux host with HF]**; WER/CER by variety × system. **CPU is enough.**
-- [ ] P2 (mid-Dec) — Swahili Wikipedia passage pool; bge-m3 dense encode; retrieval recall@k for the 5 conditions. **Needs IMS GPU.**
+- [x] P1 — loader, Google WER, Whisper WER all **done** on 845 questions (Whisper run on strauss GPU). WER/CER by variety × system. Results in the log.
+- [~] P2 — pool + bge-m3 retrieval **done**; **all 5 conditions measured** on strauss (text R@5 0.825; speech 0.53-0.64 R@5, Whisper > Google despite higher WER). **Nested pool sizes / full-Wikipedia pool pending**, then P3.
 - [ ] P3 (Jan) — Gemini generation; LLM judge; per-question failure attribution.
 - [ ] P4 (Feb–Apr) — ~200 hand labels; judge agreement (Cohen's kappa); final analysis; report + talk.
 
@@ -41,10 +40,74 @@ To confirm with IMS before the first GPU install (still waiting on server specs)
 (student CPU server, 40 CPUs; alternatives `nandu`, `kiwi` — "nandu" is the "nando" Elliott heard). First
 login forces a password change. Check the home quota with `quota`; the intro's example home quota is
 ~4 GB, well under the ~6.3 GB gpu `.venv`, so put the env + weights in scratch/project space, not `$HOME`.
-The intro covers only these CPU student servers — GPU machines, any scheduler, and HF access on compute
-nodes are not in it and still need confirming (asked Shawn).
+The intro covers only the CPU student servers; the GPU side is in the separate doc below.
+
+**GPU access (from the "Python env for GPUs on IMS" doc, read 2026-11-28) — answers most of the checklist:**
+- GPU servers for students: `kiwi` (4× GTX Titan Xp, ~12 GB each) and `strauss` (9× RTX 2080Ti, ~11 GB
+  each). So `kiwi` is a GPU box, not CPU-only as the intro implied. VRAM is plenty for bge-m3 and Whisper.
+- **No scheduler.** SSH in, pick a free GPU with `nvidia-smi` (lowest memory-use id), run with
+  `CUDA_VISIBLE_DEVICES=<id> python ...`. Shared/cooperative — etiquette, not a queue.
+- Storage fix for the small `$HOME` quota: install envs + weights + data under
+  `/mount/studenten-temp1/users/<user>` (scratch) — but it **wipes at the start of each month**, so keep
+  a `requirements.txt`, let the loader/caches regenerate, and copy result files to `$HOME`/git first.
+- Env: plain `venv` or miniconda + pip. pip installs freely → nodes have open internet, so **Hugging Face
+  is very likely reachable** (implied, not stated — confirm on first login).
+- **Torch/CUDA — RESOLVED.** strauss runs driver **615** (CUDA 13.4 capable) on RTX 2080 Ti (Turing), so
+  the locked torch 2.14.1+cu130 works as-is — no repin. (Confirmed via `nvidia-smi` on strauss.) Whisper
+  GPU via faster-whisper/CTranslate2 also needs the CUDA 12 runtime libs (`nvidia-cublas-cu12`,
+  `nvidia-cudnn-cu12`) on `LD_LIBRARY_PATH` — done on strauss. Home quota is 4 GB soft / 6 GB hard, so the
+  env + weights + data live in scratch `/mount/studenten-temp1/users/gyllet` (wipes monthly).
 
 ## Log
+### 2026-11-29 — P2: full 5-condition retrieval (the P1->P2 payoff)
+- **bge-m3 dense retrieval over all 5 conditions on strauss** (GPU), 845 questions, 8,146-passage pool
+  (`retrieval_recall.json`). recall@k:
+
+  | condition | R@1 | R@5 | R@10 | R@20 | R@100 |
+  |---|---|---|---|---|---|
+  | text | 0.567 | 0.825 | 0.873 | 0.905 | 0.964 |
+  | whisper-kenya | 0.432 | 0.641 | 0.705 | 0.768 | 0.882 |
+  | whisper-tanzania | 0.373 | 0.598 | 0.666 | 0.721 | 0.830 |
+  | google-kenya | 0.383 | 0.574 | 0.641 | 0.695 | 0.824 |
+  | google-tanzania | 0.337 | 0.530 | 0.599 | 0.650 | 0.766 |
+
+  Findings: (1) **ASR costs retrieval a lot** - R@5 falls from 0.825 (text) to 0.53-0.64 (speech);
+  retrieval becomes a real bottleneck once ASR is in the loop. (2) The **dialect gap carries through** -
+  Kenya > Tanzania in every speech pairing, matching the WER gap. (3) **Whisper beats Google for
+  retrieval (+~7 pts R@5, both dialects) despite Google's lower WER** - Whisper's errors are word-boundary
+  splits (low CER, which dense retrieval tolerates) while Google's are more character-level (higher CER).
+  So **WER mispredicts downstream usefulness**; the lower-WER system makes the worse queries. Caveat:
+  small pool (gold articles only) so absolute numbers are upper bounds, but the comparisons hold.
+- Next: nested pool sizes (bigger/harder pool), then P3 (Gemini generation + LLM judge).
+
+### 2026-11-28 (late) — P1 complete (Whisper run on strauss) + P2 retrieval code + rename
+- **P1 done.** faster-whisper large-v3 over all 845×2 recordings on strauss (GPU 2080 Ti). Results vs
+  Google (`asr_whisper_wer.json`, `asr_google_wer.json`), reference = gold written question:
+
+  | system | variety | WER | CER |
+  |---|---|---|---|
+  | Google | kenya | 0.330 | 0.182 |
+  | Google | tanzania | 0.408 | 0.238 |
+  | Whisper | kenya | 0.393 | 0.088 |
+  | Whisper | tanzania | 0.477 | 0.117 |
+
+  Findings: (1) a steady ~8-point Kenya < Tanzania dialect gap on **both** systems — robust. (2) WER and
+  CER disagree on Whisper vs Google: Google has lower WER, Whisper much lower CER. Normalisation is clean
+  (NFKC, lowercase, punctuation stripped), so the gap is real, not an artifact: Whisper's errors are
+  mostly word-boundary segmentation and phonetic spelling of names (`ni nini`→`ninini`,
+  `Sokrates`→`Socrates`), which WER over-penalises for an agglutinative language. Report both metrics;
+  don't crown a WER winner.
+- **env fixes:** PyAV 19 dropped the `metadata_errors` arg faster-whisper 1.2.1 uses → pinned `av<14`
+  (13.1.0). Whisper GPU needed `nvidia-cublas-cu12` + `nvidia-cudnn-cu12` on `LD_LIBRARY_PATH`.
+- **rename:** repo → `swahili-rag-eval` (package stays `crag`); README/CLAUDE/pyproject/About updated;
+  `main` force-updated to the monolingual branch.
+- **P2 code — done + tested (36 tests green):** `src/crag/retrieve/` — `pool.py` (TyDi passage candidates
+  as retrieval units, exact gold id `title#index`; pool v1 = 8,146 passages from 489 gold articles,
+  650/650 eval gold passages covered), `encode.py` (bge-m3 dense, disk-cached, lazy FlagEmbedding),
+  `recall.py` (cosine ranking + recall@k), `run.py` (GPU runner). Pre-flight on real data: 0 gold ids
+  missing. Rejected re-chunking to 100-word windows (fuzzy gold); TyDi passages keep gold exact.
+- Next: run `crag.retrieve.run` on strauss for the first recall@k numbers.
+
 ### 2026-11-28 — Whisper WER harness + repo cleanup (Phase 1 step 2, code only)
 - Done: `src/crag/asr/whisper_wer.py` + `tests/test_whisper_wer.py` — the Whisper-side orchestration.
   Per variety it builds `{example_id: wav}` from a local SD-QA checkout (`--sdqa-dir`) or the pinned raw
