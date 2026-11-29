@@ -1,7 +1,7 @@
 # ORP scope — Spoken Swahili RAG evaluation
 
 rev. 22 Nov 2026 · single source of truth · supersedes crosslingual_rag_plan.md and the
-cross-lingual framing in CLAUDE.md, README.md and PROGRESS.md.
+cross-lingual framing in README.md and PROGRESS.md.
 
 ## What this project is now
 One monolingual module. Swahili questions — as text, or as speech through ASR — answered over a
@@ -62,7 +62,6 @@ Spoken question → ASR (faster-whisper large-v3, lang=sw; Google, as shipped) �
 **Phase 4 (Feb–Apr, around exams):**
 5. Hand-label ~200 answers; judge agreement (kappa); final analysis; report + talk.
 
-## Division of labour
-This chat: design, dataset questions, reading results. Claude Code: all in-repo work. Intel Mac = no
-local PyTorch; bge-m3 and any GPU work run on IMS servers or cloud. API budget cap EUR 50; cache every
-call.
+## Compute and budget
+Intel Mac: no local PyTorch, so bge-m3 and any GPU work run on IMS servers or cloud. API budget cap
+EUR 50; cache every call.
