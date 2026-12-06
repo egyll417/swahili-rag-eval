@@ -70,8 +70,19 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
 - Models: generation_model -> gemini-3.5-flash-lite (the 2.5 ids are retired for new API keys);
   judge_model -> openai/gpt-oss-120b on Groq (no Llama chat model on the account); non-Gemini per the no-self-judge rule. Judge built + smoked: judge-accuracy 0.60 vs EM 0.55 on the 20 gold-passage answers.
 - Free tier is 15 req/min; billing being enabled so the full run isn't rate-bound.
-- Next: run `crag.retrieve.run` on strauss to produce retrieval_topk.json; build the Groq/Llama judge;
-  then generate per condition and do the failure attribution.
+- End-to-end (n=150, seed 0, extractive): per-condition accuracy + waterfall attribution; generation via
+  gemini-3.5-flash-lite over the real top-5 retrieved passages, judged by gpt-oss-120b on Groq. Results:
+    text              acc 0.560  retrieval-fail 0.153  generation-fail 0.287
+    google-kenya      acc 0.380  retrieval-fail 0.453  generation-fail 0.167  (ASR-induced 34, inherent 59)
+    google-tanzania   acc 0.367  retrieval-fail 0.500  generation-fail 0.133  (ASR-induced 37, inherent 58)
+    whisper-kenya     acc 0.493  retrieval-fail 0.320  generation-fail 0.187  (ASR-induced 16, inherent 60)
+    whisper-tanzania  acc 0.420  retrieval-fail 0.400  generation-fail 0.180  (ASR-induced 26, inherent 61)
+  Findings: Whisper > Google end-to-end in both dialects (despite Google's lower WER); Kenya > Tanzania;
+  ASR hurts mainly via RETRIEVAL (retrieval-fail jumps on speech; generation-fail stays ~0.13-0.19).
+- Pipeline: new `crag.eval.pipeline` ties retrieval top-k -> generation -> judge -> waterfall attribution;
+  generate/judge gained concurrency (workers) + resumable caches. Groq free tier caps judging ~30/min.
+- Next: bootstrap 95% CIs on the differences; scale to full extractive / all 845; WER-vs-downstream table;
+  human labels to validate the judge (Cohen's kappa).
 
 ### 2026-11-29 — P2: full 5-condition retrieval (the P1->P2 payoff)
 - **bge-m3 dense retrieval over all 5 conditions on strauss** (GPU), 845 questions, 8,146-passage pool

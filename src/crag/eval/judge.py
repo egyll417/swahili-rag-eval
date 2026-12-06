@@ -74,24 +74,21 @@ def judge_answers(
     judge: Callable[..., str] = groq_judge,
     client=None,
     min_interval: float = 0.0,
+    workers: int = 1,
 ) -> dict[int, int]:
-    """{example_id: 1|0} per item, caching the raw verdict by (model, prompt). Resumable; injectable."""
+    """{example_id: 1|0} per item, caching the raw verdict by (model, prompt). Resumable; concurrent."""
+    from crag.generate.generate import _fill_cache
+
     cache_path = Path(cache_path)
-    cache: dict[str, str] = {}
-    if cache_path.exists():
-        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    cache: dict[str, str] = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    verdicts: dict[int, int] = {}
+    plans = []
     for item in items:
         prompt = build_judge_prompt(item["gold_question"], gold_of(item), answer_of(item))
-        key = _cache_key(model_name, prompt)
-        if key not in cache:
-            cache[key] = judge(model_name, prompt, client)
-            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-            if min_interval:
-                time.sleep(min_interval)
-        verdicts[item["example_id"]] = parse_verdict(cache[key])
-    return verdicts
+        plans.append((item["example_id"], _cache_key(model_name, prompt), prompt))
+    todo = [(key, prompt) for _eid, key, prompt in plans if key not in cache]
+    _fill_cache(cache, cache_path, todo, lambda p: judge(model_name, p, client), min_interval, workers)
+    return {eid: parse_verdict(cache[key]) for eid, key, _prompt in plans}
 
 
 def main() -> None:

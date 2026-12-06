@@ -2,13 +2,12 @@
 
 A question and its passage go to a Gemini model, which answers in Swahili from the passage only.
 Answers are cached to disk keyed by (model, prompt), so an interrupted run resumes and nothing is
-re-called (API-budget rule). Calls are retried with exponential backoff, and requests are paced to
-stay under the free-tier rate limit. The generator callable is injected so the orchestration is
-testable without the API.
+re-called (API-budget rule). Calls are retried with exponential backoff, paced (sequential) or run
+concurrently (workers>1). The generator callable is injected so the orchestration is testable without
+the API.
 
-First use is the generation *ceiling*: answer each question from its GOLD passage (oracle
-retrieval), which upper-bounds generation before retrieval errors enter, and exercises the
-generate -> score path before any GPU/retrieval work.
+First use is the generation *ceiling*: answer each question from its GOLD passage (oracle retrieval),
+which upper-bounds generation before retrieval errors enter.
 """
 
 import hashlib
@@ -24,7 +23,6 @@ PROMPT_TEMPLATE = (
     "Aya:\n{passage}\n\nSwali: {question}\nJibu:"
 )
 
-# Free tier is 15 requests/min for flash-lite; pace below that with a little margin.
 DEFAULT_INTERVAL = 4.5
 
 
@@ -70,6 +68,26 @@ def gemini_generate(model_name: str, prompt: str, client=None, max_retries: int 
     raise RuntimeError(f"generation failed after {max_retries} retries: {last_err}")
 
 
+def _fill_cache(cache, cache_path, todo, call, min_interval, workers):
+    """Populate cache[key]=call(prompt) for each (key, prompt) in todo. Resumable; optional threads."""
+    if workers > 1 and todo:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = {pool.submit(call, prompt): key for key, prompt in todo}
+            for done, fut in enumerate(as_completed(futs), 1):
+                cache[futs[fut]] = fut.result()
+                if done % 25 == 0:
+                    cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    else:
+        for key, prompt in todo:
+            cache[key] = call(prompt)
+            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            if min_interval:
+                time.sleep(min_interval)
+
+
 def generate_answers(
     items: list[dict],
     passage_of: Callable[[dict], str],
@@ -78,24 +96,19 @@ def generate_answers(
     generator: Callable[..., str] = gemini_generate,
     client=None,
     min_interval: float = DEFAULT_INTERVAL,
+    workers: int = 1,
 ) -> dict[int, str]:
-    """{example_id: answer} per item, caching by (model, prompt). Resumable; paced; injectable."""
+    """{example_id: answer} per item, caching by (model, prompt). Resumable; paced/concurrent."""
     cache_path = Path(cache_path)
-    cache: dict[str, str] = {}
-    if cache_path.exists():
-        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    cache: dict[str, str] = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    answers: dict[int, str] = {}
+    plans = []
     for item in items:
         prompt = build_prompt(item["gold_question"], passage_of(item))
-        key = _cache_key(model_name, prompt)
-        if key not in cache:
-            cache[key] = generator(model_name, prompt, client)
-            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-            if min_interval:
-                time.sleep(min_interval)
-        answers[item["example_id"]] = cache[key]
-    return answers
+        plans.append((item["example_id"], _cache_key(model_name, prompt), prompt))
+    todo = [(key, prompt) for _eid, key, prompt in plans if key not in cache]
+    _fill_cache(cache, cache_path, todo, lambda p: generator(model_name, p, client), min_interval, workers)
+    return {eid: cache[key] for eid, key, _prompt in plans}
 
 
 def main() -> None:
@@ -111,6 +124,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--model", default=None, help="override config generation_model")
     parser.add_argument("--interval", type=float, default=DEFAULT_INTERVAL, help="seconds/request")
+    parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
 
     model_name = args.model or read_config()["generation_model"]
@@ -127,6 +141,7 @@ def main() -> None:
         model_name,
         cache_path="data/processed/gen_ceiling_cache.json",
         min_interval=args.interval,
+        workers=args.workers,
     )
 
     n = len(sample)
@@ -143,10 +158,6 @@ def main() -> None:
     out = Path("data/processed/generation_ceiling.json")
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, ensure_ascii=False))
-    print("\nexamples:")
-    for it in sample[:6]:
-        print(f"  Q: {it['gold_question']}")
-        print(f"     gold={it['gold_answers']} pred={answers[it['example_id']]!r}")
 
 
 if __name__ == "__main__":
