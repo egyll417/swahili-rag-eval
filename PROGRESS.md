@@ -68,7 +68,7 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
 - Retrieval: `run.py` now also writes `retrieval_topk.json` (top-20 passage ids per question per
   condition) via `recall.top_k_ids`, giving generation its per-condition context. Recall output unchanged.
 - Models: generation_model -> gemini-3.5-flash-lite (the 2.5 ids are retired for new API keys);
-  judge_model -> a non-Gemini model (Llama on Groq), per the no-self-judge rule. Judge wiring pending.
+  judge_model -> openai/gpt-oss-120b on Groq (no Llama chat model on the account); non-Gemini per the no-self-judge rule. Judge built + smoked: judge-accuracy 0.60 vs EM 0.55 on the 20 gold-passage answers.
 - Free tier is 15 req/min; billing being enabled so the full run isn't rate-bound.
 - Next: run `crag.retrieve.run` on strauss to produce retrieval_topk.json; build the Groq/Llama judge;
   then generate per condition and do the failure attribution.

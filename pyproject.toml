@@ -13,6 +13,7 @@ dependencies = [
     # (x86_64) wheel, so ASR runs on the cloud container / IMS, never the Intel Mac.
     "faster-whisper>=1.2.0 ; sys_platform == 'linux'",
     "av<14",
+    "groq>=1.7.0",
 ]
 
 [project.optional-dependencies]
