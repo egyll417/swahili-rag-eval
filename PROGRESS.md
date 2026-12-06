@@ -59,6 +59,20 @@ The intro covers only the CPU student servers; the GPU side is in the separate d
   env + weights + data live in scratch `/mount/studenten-temp1/users/gyllet` (wipes monthly).
 
 ## Log
+### 2026-12-06 — P3 kickoff: generation ceiling + retrieval top-k dump
+- New `crag.generate`: Gemini answer generation (disk-cached by prompt, paced for the API rate limit,
+  retry/backoff, injectable for tests) + `qa_metrics` (exact-match, token-F1). Tests added.
+- Generation-ceiling smoke: 20 questions answered from their GOLD passage (oracle retrieval) with
+  gemini-3.5-flash-lite -> EM 0.55, token-F1 0.62. Small n, noisy; EM under-counts correct-but-verbose
+  answers. This is the upper bound for the speech conditions; the LLM judge (next) scores meaning.
+- Retrieval: `run.py` now also writes `retrieval_topk.json` (top-20 passage ids per question per
+  condition) via `recall.top_k_ids`, giving generation its per-condition context. Recall output unchanged.
+- Models: generation_model -> gemini-3.5-flash-lite (the 2.5 ids are retired for new API keys);
+  judge_model -> a non-Gemini model (Llama on Groq), per the no-self-judge rule. Judge wiring pending.
+- Free tier is 15 req/min; billing being enabled so the full run isn't rate-bound.
+- Next: run `crag.retrieve.run` on strauss to produce retrieval_topk.json; build the Groq/Llama judge;
+  then generate per condition and do the failure attribution.
+
 ### 2026-11-29 — P2: full 5-condition retrieval (the P1->P2 payoff)
 - **bge-m3 dense retrieval over all 5 conditions on strauss** (GPU), 845 questions, 8,146-passage pool
   (`retrieval_recall.json`). recall@k:

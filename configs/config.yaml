@@ -2,8 +2,8 @@
 asr_model: large-v3                   # faster-whisper, lang=sw; plus SD-QA's shipped Google transcripts
 embedding_model: BAAI/bge-m3          # dense only, no reranker
 vector_store: qdrant                  # local mode (no server)
-generation_model: gemini-2.5-flash    # verify current model id in AI Studio
-judge_model: gemini-2.5-pro           # a different Gemini model; verify current model id in AI Studio
+generation_model: gemini-3.5-flash-lite  # was gemini-2.5-flash (retired for new keys); confirmed 2026-12-05
+judge_model: TBD-non-gemini  # non-Gemini per Shawn (no self-judging); Llama or GPT, route pending
 language: sw
 varieties: [kenya, tanzania]
 top_k: 5

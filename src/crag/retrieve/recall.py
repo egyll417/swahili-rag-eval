@@ -40,3 +40,16 @@ def recall_at_k(ranks: list[int], ks: list[int]) -> dict[int, float]:
     """Fraction of questions whose gold passage is within the top k."""
     n = len(ranks)
     return {k: (sum(1 for r in ranks if r < k) / n if n else 0.0) for k in ks}
+
+
+def top_k_ids(
+    query_vecs: np.ndarray,
+    pool_vecs: np.ndarray,
+    pool_ids: list[str],
+    k: int,
+) -> list[list[str]]:
+    """Per query, the ids of the top-k passages by cosine similarity (highest first)."""
+    queries = _l2_normalize(query_vecs)
+    passages = _l2_normalize(pool_vecs)
+    sims = queries @ passages.T
+    return [[pool_ids[j] for j in np.argsort(-sims[i])[:k]] for i in range(sims.shape[0])]
